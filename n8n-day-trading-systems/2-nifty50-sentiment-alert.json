@@ -1,0 +1,141 @@
+{
+  "name": "Nifty 50 News Sentiment Trading Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "1",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [
+        100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://news.google.com/rss/search?q=Nifty+50+OR+Reliance+OR+HDFC+Bank+OR+TCS+when:1h&hl=en-IN&gl=IN&ceid=IN:en"
+      },
+      "id": "2",
+      "name": "RSS Feed (Google News India)",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        300,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4",
+        "prompt": "=Analyze the sentiment of the following Indian financial news headline concerning Nifty 50 stocks and return ONLY one word: BULLISH, BEARISH, or NEUTRAL. Headline: {{$json.title}}",
+        "temperature": 0
+      },
+      "id": "3",
+      "name": "OpenAI Sentiment Analysis",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [
+        500,
+        300
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIALS_ID",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.message.content}}",
+              "operation": "notEqual",
+              "value2": "NEUTRAL"
+            }
+          ]
+        }
+      },
+      "id": "4",
+      "name": "Filter out NEUTRAL",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "webhookUri": "YOUR_DISCORD_WEBHOOK_URL",
+        "text": "=🚨 **Nifty 50 Sentiment Alert** 🚨\n\n**Headline:** {{$node[\"RSS Feed (Google News India)\"].json.title}}\n**Link:** {{$node[\"RSS Feed (Google News India)\"].json.link}}\n**Sentiment:** {{$json.message.content}}"
+      },
+      "id": "5",
+      "name": "Discord Alert",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 1,
+      "position": [
+        900,
+        250
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "RSS Feed (Google News India)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Feed (Google News India)": {
+      "main": [
+        [
+          {
+            "node": "OpenAI Sentiment Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Sentiment Analysis": {
+      "main": [
+        [
+          {
+            "node": "Filter out NEUTRAL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter out NEUTRAL": {
+      "main": [
+        [
+          {
+            "node": "Discord Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

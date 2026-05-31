@@ -1,0 +1,164 @@
+{
+  "name": "TradingView Webhook to Dhan Broker (Nifty 50)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "tradingview-webhook",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "1",
+      "name": "Webhook (TradingView Alert)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        250,
+        300
+      ],
+      "webhookId": "replace-with-your-webhook-id"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.body.action}}",
+              "value2": "buy"
+            }
+          ]
+        }
+      },
+      "id": "2",
+      "name": "Check Action (Buy/Sell)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        450,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "headerAuth",
+        "requestMethod": "POST",
+        "url": "https://api.dhan.co/orders",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={\n  \"dhanClientId\": \"YOUR_DHAN_CLIENT_ID\",\n  \"transactionType\": \"BUY\",\n  \"exchangeSegment\": \"NSE_EQ\",\n  \"productType\": \"INTRADAY\",\n  \"orderType\": \"MARKET\",\n  \"validity\": \"DAY\",\n  \"tradingSymbol\": \"{{$json.body.ticker}}\",\n  \"securityId\": \"{{$json.body.securityId}}\",\n  \"quantity\": {{$json.body.quantity}}\n}"
+      },
+      "id": "3",
+      "name": "Dhan Buy Market Order",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        700,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "YOUR_DHAN_CREDENTIALS_ID",
+          "name": "Dhan API Access Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "headerAuth",
+        "requestMethod": "POST",
+        "url": "https://api.dhan.co/orders",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={\n  \"dhanClientId\": \"YOUR_DHAN_CLIENT_ID\",\n  \"transactionType\": \"SELL\",\n  \"exchangeSegment\": \"NSE_EQ\",\n  \"productType\": \"INTRADAY\",\n  \"orderType\": \"MARKET\",\n  \"validity\": \"DAY\",\n  \"tradingSymbol\": \"{{$json.body.ticker}}\",\n  \"securityId\": \"{{$json.body.securityId}}\",\n  \"quantity\": {{$json.body.quantity}}\n}"
+      },
+      "id": "4",
+      "name": "Dhan Sell Market Order",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        700,
+        400
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "YOUR_DHAN_CREDENTIALS_ID",
+          "name": "Dhan API Access Token"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=Trade Executed on Dhan (NSE):\nAction: {{$node[\"Check Action (Buy/Sell)\"].parameter[\"conditions\"][\"string\"][0][\"value1\"]}}\nSymbol: {{$node[\"Webhook (TradingView Alert)\"].json.body.ticker}}\nQuantity: {{$node[\"Webhook (TradingView Alert)\"].json.body.quantity}}\nStatus: {{$json.orderStatus}}"
+      },
+      "id": "5",
+      "name": "Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        950,
+        300
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_TELEGRAM_CREDENTIALS_ID",
+          "name": "Telegram Bot API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook (TradingView Alert)": {
+      "main": [
+        [
+          {
+            "node": "Check Action (Buy/Sell)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Action (Buy/Sell)": {
+      "main": [
+        [
+          {
+            "node": "Dhan Buy Market Order",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dhan Sell Market Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dhan Buy Market Order": {
+      "main": [
+        [
+          {
+            "node": "Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dhan Sell Market Order": {
+      "main": [
+        [
+          {
+            "node": "Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}
