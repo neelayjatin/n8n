@@ -1,0 +1,192 @@
+{
+  "name": "Nifty 50 Moving Average Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "1",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [
+        100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.alphavantage.co/query?function=SMA&symbol=RELIANCE.BSE&interval=15min&time_period=20&series_type=close&apikey=YOUR_ALPHA_VANTAGE_API_KEY",
+        "options": {}
+      },
+      "id": "2",
+      "name": "Fetch Reliance 20 SMA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        300,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=RELIANCE.BSE&apikey=YOUR_ALPHA_VANTAGE_API_KEY",
+        "options": {}
+      },
+      "id": "3",
+      "name": "Fetch Reliance Current Price",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        500,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const smaData = $items(\"Fetch Reliance 20 SMA\")[0].json[\"Technical Analysis: SMA\"];\nconst latestSmaKey = Object.keys(smaData)[0];\nconst smaValue = parseFloat(smaData[latestSmaKey].SMA);\n\nconst currentPrice = parseFloat($items(\"Fetch Reliance Current Price\")[0].json[\"Global Quote\"][\"05. price\"]);\n\nconst difference = currentPrice - smaValue;\nconst isAbove = currentPrice > smaValue;\n\nreturn {\n  symbol: \"RELIANCE.BSE\",\n  currentPrice: currentPrice,\n  sma20: smaValue,\n  difference: difference,\n  isAboveSma: isAbove\n};"
+      },
+      "id": "4",
+      "name": "Analyze Price vs SMA",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [
+        700,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json.isAboveSma}}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "5",
+      "name": "Check if Price > SMA",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        900,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "channel": "YOUR_SLACK_CHANNEL",
+        "text": "=📈 **Nifty 50 Trend Alert!** 📈\n\nSymbol: {{$json.symbol}}\nCurrent Price: ₹{{$json.currentPrice.toFixed(2)}}\n20 SMA (15m): ₹{{$json.sma20.toFixed(2)}}\n\nPrice has crossed ABOVE the 20 SMA!"
+      },
+      "id": "6",
+      "name": "Slack Notification (Bullish)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        100
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "YOUR_SLACK_CREDENTIALS_ID",
+          "name": "Slack API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "channel": "YOUR_SLACK_CHANNEL",
+        "text": "=📉 **Nifty 50 Trend Alert!** 📉\n\nSymbol: {{$json.symbol}}\nCurrent Price: ₹{{$json.currentPrice.toFixed(2)}}\n20 SMA (15m): ₹{{$json.sma20.toFixed(2)}}\n\nPrice has crossed BELOW the 20 SMA!"
+      },
+      "id": "7",
+      "name": "Slack Notification (Bearish)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        300
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "YOUR_SLACK_CREDENTIALS_ID",
+          "name": "Slack API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Fetch Reliance 20 SMA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Reliance 20 SMA": {
+      "main": [
+        [
+          {
+            "node": "Fetch Reliance Current Price",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Reliance Current Price": {
+      "main": [
+        [
+          {
+            "node": "Analyze Price vs SMA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Price vs SMA": {
+      "main": [
+        [
+          {
+            "node": "Check if Price > SMA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check if Price > SMA": {
+      "main": [
+        [
+          {
+            "node": "Slack Notification (Bullish)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack Notification (Bearish)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}
